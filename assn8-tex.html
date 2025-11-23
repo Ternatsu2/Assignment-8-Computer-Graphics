@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Assignment 8 - Texture Mapping</title>
+    <style>
+        body {
+            background-color: #202020;
+            color: #f0f0f0;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+        canvas {
+            border: 1px solid #ffffff;
+            display: block;
+            margin-top: 10px;
+        }
+        #controls {
+            margin-bottom: 10px;
+        }
+        code {
+            color: #ffff80;
+        }
+    </style>
+</head>
+
+<body onload="init();">
+
+<h2>Assignment 8 - Texture Mapping</h2>
+
+<div id="controls">
+    <p>
+        <strong>Shape:</strong>
+        <code>S</code> = Sphere,
+        <code>C</code> = Cube
+    </p>
+    <p>
+        <strong>Textures (on the sphere and cube):</strong>
+        <code>G</code> = Globe image (1_earth_16k.jpg),
+        <code>I</code> = Your image (myImage.jpg),
+        <code>P</code> = Procedural texture (from fragment shader)
+    </p>
+    <p>
+        <strong>Rotation:</strong>
+        Arrow keys or
+        <code>X / Y / Z</code> to rotate around each axis,
+        <code>R</code> = Reset rotation for current shape
+    </p>
+</div>
+
+<canvas id="webgl-canvas" width="800" height="600"></canvas>
+
+<!-- Vertex shader -->
+<script id="sphereMap-V" type="x-shader/x-vertex">
+attribute vec3 aVertexPosition;
+attribute vec2 aUV;
+
+uniform vec3 theta;
+
+varying vec2 theUV;
+
+// Rotation around X axis
+mat4 rotationX(float angle) {
+    float s = sin(angle);
+    float c = cos(angle);
+    return mat4(
+        1.0, 0.0, 0.0, 0.0,
+        0.0,    c,   -s,  0.0,
+        0.0,    s,    c,  0.0,
+        0.0, 0.0, 0.0, 1.0
+    );
+}
+
+// Rotation around Y axis
+mat4 rotationY(float angle) {
+    float s = sin(angle);
+    float c = cos(angle);
+    return mat4(
+           c, 0.0,   s, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+          -s, 0.0,   c, 0.0,
+        0.0, 0.0, 0.0, 1.0
+    );
+}
+
+// Rotation around Z axis
+mat4 rotationZ(float angle) {
+    float s = sin(angle);
+    float c = cos(angle);
+    return mat4(
+           c,   -s, 0.0, 0.0,
+           s,    c, 0.0, 0.0,
+        0.0,  0.0, 1.0, 0.0,
+        0.0,  0.0, 0.0, 1.0
+    );
+}
+
+void main(void) {
+    float radX = radians(theta.x);
+    float radY = radians(theta.y);
+    float radZ = radians(theta.z);
+
+    mat4 rx = rotationX(radX);
+    mat4 ry = rotationY(radY);
+    mat4 rz = rotationZ(radZ);
+
+    // Z * Y * X rotation
+    mat4 r = rz * ry * rx;
+
+    gl_Position = r * vec4(aVertexPosition, 1.0);
+    theUV = aUV;
+}
+</script>
+
+<!-- Fragment shader -->
+<script id="sphereMap-F" type="x-shader/x-fragment">
+precision mediump float;
+
+varying vec2 theUV;
+
+uniform sampler2D theTexture;
+uniform int textureMode;  // 0 = globe image, 1 = your image, 2 = procedural
+
+void main(void) {
+    vec2 uv = theUV;
+
+    if (textureMode == 2) {
+        // Procedural texture using UV coordinates (checkerboard style)
+
+        // Scale the UV space to get multiple tiles
+        float scale = 10.0;
+        float uScaled = uv.s * scale;
+        float vScaled = uv.t * scale;
+
+        float uCheck = floor(uScaled);
+        float vCheck = floor(vScaled);
+        float pattern = mod(uCheck + vCheck, 2.0);
+
+        vec3 color1 = vec3(0.9, 0.9, 0.9);   // light
+        vec3 color2 = vec3(0.1, 0.4, 0.8);   // blue
+
+        vec3 finalColor = mix(color1, color2, pattern);
+        gl_FragColor = vec4(finalColor, 1.0);
+    } else {
+        // Image based texture
+        vec4 texColor = texture2D(theTexture, uv);
+        gl_FragColor = texColor;
+    }
+}
+</script>
+
+<!-- Shape base class from the assignment (you already have this file) -->
+<script src="cgIShape.js"></script>
+
+<!-- Your non minified shapes with UVs (you already showed me this) -->
+<script src="myShapes.js"></script>
+
+<!-- Host WebGL code for this assignment -->
+<script src="textureMain2.js"></script>
+
+</body>
+</html>
